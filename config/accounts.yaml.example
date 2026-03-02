@@ -1,0 +1,51 @@
+# Copy this file to config/accounts.yaml and fill in your values.
+# accounts.yaml is git-ignored — never commit real credentials.
+#
+# Each account entry supports two credential styles:
+#   1. Inline:  access_key / secret_key  (handy for local dev)
+#   2. Env-var: access_key_env / secret_key_env  (recommended for CI/CD & Docker)
+
+accounts:
+  - id: "111122223333"
+    alias: "production"
+    # Option A — inline (local dev only, never commit real values)
+    access_key: "AKIAIOSFODNN7EXAMPLE"
+    secret_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+    regions:
+      - us-east-1
+      - us-west-2
+      - eu-west-1
+    services:           # omit to collect all supported services
+      - ec2
+      - rds
+      - ecs
+      - eks
+      - cloudwatch
+      - health
+
+  - id: "444455556666"
+    alias: "staging"
+    # Option B — read credentials from environment variables (preferred)
+    access_key_env: "STAGING_AWS_ACCESS_KEY_ID"
+    secret_key_env: "STAGING_AWS_SECRET_ACCESS_KEY"
+    regions:
+      - us-east-1
+    services:
+      - ec2
+      - rds
+      - ecs
+      - cloudwatch
+
+  - id: "777788889999"
+    alias: "data-platform"
+    access_key_env: "DATA_AWS_ACCESS_KEY_ID"
+    secret_key_env: "DATA_AWS_SECRET_ACCESS_KEY"
+    regions:
+      - us-east-1
+      - ap-southeast-1
+    services:
+      - ec2
+      - rds
+      - eks
+      - cloudwatch
+      - health

@@ -1,0 +1,371 @@
+{
+  "uid": "aws-health-overview",
+  "title": "AWS Resource Health Dashboard",
+  "description": "Near real-time health status of EC2, RDS, ECS, EKS, CloudWatch Alarms and AWS Health Events across all monitored accounts.",
+  "tags": ["aws", "health", "databricks"],
+  "timezone": "utc",
+  "refresh": "1m",
+  "schemaVersion": 38,
+  "version": 1,
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": {},
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+
+  "templating": {
+    "list": [
+      {
+        "name": "account",
+        "label": "Account",
+        "type": "query",
+        "datasource": { "uid": "databricks-aws-health" },
+        "query": "SELECT DISTINCT account_alias FROM aws_health.aws_all_resources_latest ORDER BY 1",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "region",
+        "label": "Region",
+        "type": "query",
+        "datasource": { "uid": "databricks-aws-health" },
+        "query": "SELECT DISTINCT region FROM aws_health.aws_all_resources_latest ORDER BY 1",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": { "uid": "databricks-aws-health" },
+        "query": "SELECT DISTINCT service FROM aws_health.aws_all_resources_latest ORDER BY 1",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+
+  "panels": [
+
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Summary",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 1 }
+    },
+
+    {
+      "id": 2,
+      "title": "Total Resources",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 1, "w": 3, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "colorMode": "value", "graphMode": "none", "textMode": "auto" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "blue", "value": null }] } } },
+      "targets": [{
+        "rawSql": "SELECT COUNT(*) AS total FROM aws_health.aws_all_resources_latest WHERE account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}'",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 3,
+      "title": "CRITICAL",
+      "type": "stat",
+      "gridPos": { "x": 3, "y": 1, "w": 3, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "dark-red" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "dark-red", "value": null }] } } },
+      "targets": [{
+        "rawSql": "SELECT COUNT(*) AS critical FROM aws_health.aws_all_resources_latest WHERE status = 'CRITICAL' AND account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}'",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 4,
+      "title": "WARNING",
+      "type": "stat",
+      "gridPos": { "x": 6, "y": 1, "w": 3, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" } } },
+      "targets": [{
+        "rawSql": "SELECT COUNT(*) AS warning FROM aws_health.aws_all_resources_latest WHERE status = 'WARNING' AND account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}'",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 5,
+      "title": "OK",
+      "type": "stat",
+      "gridPos": { "x": 9, "y": 1, "w": 3, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } } },
+      "targets": [{
+        "rawSql": "SELECT COUNT(*) AS ok FROM aws_health.aws_all_resources_latest WHERE status = 'OK' AND account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}'",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 6,
+      "title": "Health Score",
+      "type": "gauge",
+      "gridPos": { "x": 12, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "minVizWidth": 75 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0, "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "dark-red",  "value": null },
+              { "color": "orange",    "value": 70 },
+              { "color": "green",     "value": 95 }
+            ]
+          }
+        }
+      },
+      "targets": [{
+        "rawSql": "SELECT ROUND(100.0 * SUM(CASE WHEN status='OK' THEN 1 ELSE 0 END) / COUNT(*), 1) AS health_pct FROM aws_health.aws_all_resources_latest WHERE account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}'",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 7,
+      "title": "Accounts Monitored",
+      "type": "stat",
+      "gridPos": { "x": 16, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "colorMode": "value", "graphMode": "none" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" } } },
+      "targets": [{
+        "rawSql": "SELECT COUNT(DISTINCT account_id) AS accounts FROM aws_health.aws_all_resources_latest",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 8,
+      "title": "Data Freshness",
+      "type": "stat",
+      "gridPos": { "x": 20, "y": 1, "w": 4, "h": 4 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "colorMode": "background", "graphMode": "none" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green",   "value": null },
+              { "color": "orange",  "value": 120 },
+              { "color": "dark-red","value": 300 }
+            ]
+          }
+        }
+      },
+      "targets": [{
+        "rawSql": "SELECT ROUND(unix_timestamp(current_timestamp()) - unix_timestamp(MAX(collected_at))) AS freshness_s FROM aws_health.aws_all_resources_latest",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Service Overview",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 5, "w": 24, "h": 1 }
+    },
+
+    {
+      "id": 11,
+      "title": "Resource Count by Service & Status",
+      "type": "barchart",
+      "gridPos": { "x": 0, "y": 6, "w": 14, "h": 9 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": {
+        "xField": "service",
+        "stacking": "normal",
+        "legend": { "displayMode": "list", "placement": "bottom" }
+      },
+      "fieldConfig": {
+        "defaults": { "custom": { "fillOpacity": 80 } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "CRITICAL" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "dark-red" } }] },
+          { "matcher": { "id": "byName", "options": "WARNING"  }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange"   } }] },
+          { "matcher": { "id": "byName", "options": "OK"       }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green"    } }] },
+          { "matcher": { "id": "byName", "options": "UNKNOWN"  }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "gray"     } }] }
+        ]
+      },
+      "targets": [{
+        "rawSql": "SELECT service, status, COUNT(*) AS cnt FROM aws_health.aws_all_resources_latest WHERE account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}' GROUP BY service, status ORDER BY service, status",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 12,
+      "title": "Status Distribution",
+      "type": "piechart",
+      "gridPos": { "x": 14, "y": 6, "w": 10, "h": 9 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "pieType": "donut", "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] } },
+      "fieldConfig": {
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "CRITICAL" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "dark-red" } }] },
+          { "matcher": { "id": "byName", "options": "WARNING"  }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange"   } }] },
+          { "matcher": { "id": "byName", "options": "OK"       }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green"    } }] }
+        ]
+      },
+      "targets": [{
+        "rawSql": "SELECT status, COUNT(*) AS resource_count FROM aws_health.aws_all_resources_latest WHERE account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}' GROUP BY status ORDER BY resource_count DESC",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 20,
+      "type": "row",
+      "title": "Critical & Warning Resources",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 15, "w": 24, "h": 1 }
+    },
+
+    {
+      "id": 21,
+      "title": "All CRITICAL / WARNING Resources",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 10 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "sortBy": [{ "displayName": "Status", "desc": false }] },
+      "fieldConfig": {
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [{
+              "id": "custom.displayMode", "value": "color-background"
+            }, {
+              "id": "thresholds",
+              "value": { "mode": "absolute", "steps": [
+                { "color": "green",   "value": null },
+                { "color": "orange",  "value": 1 },
+                { "color": "dark-red","value": 2 }
+              ]}
+            }, {
+              "id": "mappings",
+              "value": [
+                { "type": "value", "options": { "OK":       { "text": "OK",       "index": 0 } } },
+                { "type": "value", "options": { "WARNING":  { "text": "WARNING",  "index": 1 } } },
+                { "type": "value", "options": { "CRITICAL": { "text": "CRITICAL", "index": 2 } } }
+              ]
+            }]
+          }
+        ]
+      },
+      "targets": [{
+        "rawSql": "SELECT account_alias AS Account, region AS Region, service AS Service, resource_type AS Type, resource_name AS Resource, status AS Status, raw_state AS `AWS State`, collected_at AS `Last Checked` FROM aws_health.aws_all_resources_latest WHERE status IN ('CRITICAL', 'WARNING') AND account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}' ORDER BY CASE status WHEN 'CRITICAL' THEN 0 WHEN 'WARNING' THEN 1 ELSE 2 END, collected_at DESC",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 30,
+      "type": "row",
+      "title": "CloudWatch Alarms & AWS Health Events",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 26, "w": 24, "h": 1 }
+    },
+
+    {
+      "id": 31,
+      "title": "Active CloudWatch Alarms",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 27, "w": 12, "h": 10 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "targets": [{
+        "rawSql": "SELECT account_alias AS Account, region AS Region, resource_name AS `Alarm Name`, detail['namespace'] AS Namespace, detail['metric_name'] AS Metric, detail['linked_resource_id'] AS `Resource`, detail['state_reason'] AS Reason, collected_at AS `Last Seen` FROM aws_health.aws_cloudwatch_alarms_latest WHERE status = 'CRITICAL' AND account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' ORDER BY collected_at DESC",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 32,
+      "title": "Active AWS Health Events",
+      "type": "table",
+      "gridPos": { "x": 12, "y": 27, "w": 12, "h": 10 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "targets": [{
+        "rawSql": "SELECT account_alias AS Account, region AS Region, detail['aws_service'] AS `AWS Service`, resource_name AS `Event Type`, raw_state AS State, detail['event_type_category'] AS Category, detail['start_time'] AS `Start Time`, detail['description'] AS Description FROM aws_health.aws_health_events_latest WHERE status IN ('CRITICAL','WARNING') AND account_alias RLIKE '${account:pipe}' ORDER BY CASE raw_state WHEN 'open' THEN 0 WHEN 'upcoming' THEN 1 ELSE 2 END, detail['start_time'] DESC",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 40,
+      "type": "row",
+      "title": "Health Trends (24h)",
+      "collapsed": false,
+      "gridPos": { "x": 0, "y": 37, "w": 24, "h": 1 }
+    },
+
+    {
+      "id": 41,
+      "title": "CRITICAL Resources Over Time (by Service)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 38, "w": 14, "h": 9 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } },
+      "fieldConfig": { "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 10 } } },
+      "targets": [{
+        "rawSql": "SELECT date_trunc('minute', collected_at) - INTERVAL (minute(collected_at) % 5) MINUTES AS time, service, COUNT(*) AS critical_count FROM aws_health.aws_resource_health WHERE status = 'CRITICAL' AND collected_at >= current_timestamp() - INTERVAL 24 HOURS AND account_alias RLIKE '${account:pipe}' AND region RLIKE '${region:pipe}' AND service RLIKE '${service:pipe}' GROUP BY 1, 2 ORDER BY 1",
+        "format": "table"
+      }]
+    },
+
+    {
+      "id": 42,
+      "title": "Account × Region Health Score",
+      "type": "table",
+      "gridPos": { "x": 14, "y": 38, "w": 10, "h": 9 },
+      "datasource": { "uid": "databricks-aws-health" },
+      "options": { "sortBy": [{ "displayName": "Health %", "desc": false }] },
+      "fieldConfig": {
+        "overrides": [{
+          "matcher": { "id": "byName", "options": "Health %" },
+          "properties": [{
+            "id": "custom.displayMode", "value": "color-background"
+          }, {
+            "id": "thresholds",
+            "value": { "mode": "absolute", "steps": [
+              { "color": "dark-red","value": null },
+              { "color": "orange",  "value": 70 },
+              { "color": "green",   "value": 95 }
+            ]}
+          }, { "id": "unit", "value": "percent" }]
+        }]
+      },
+      "targets": [{
+        "rawSql": "SELECT account_alias AS Account, region AS Region, COUNT(*) AS Total, SUM(CASE WHEN status='CRITICAL' THEN 1 ELSE 0 END) AS Critical, SUM(CASE WHEN status='WARNING' THEN 1 ELSE 0 END) AS Warning, ROUND(100.0 * SUM(CASE WHEN status='OK' THEN 1 ELSE 0 END) / COUNT(*), 1) AS `Health %` FROM aws_health.aws_all_resources_latest GROUP BY account_alias, region ORDER BY `Health %` ASC",
+        "format": "table"
+      }]
+    }
+
+  ]
+}

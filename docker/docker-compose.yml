@@ -1,0 +1,44 @@
+version: "3.9"
+
+services:
+
+  # ── AWS Health Collector ──────────────────────────────────────────────────
+  collector:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    env_file: ../.env
+    volumes:
+      # Mount accounts.yaml at runtime — never bake credentials into the image
+      - ../config/accounts.yaml:/app/config/accounts.yaml:ro
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # ── Grafana (optional — run locally for dashboard development) ────────────
+  grafana:
+    image: grafana/grafana:11.0.0
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_INSTALL_PLUGINS: grafana-databricks-datasource
+      # Pass Databricks connection details through to the datasource provisioning
+      DATABRICKS_HOST: ${DATABRICKS_HOST}
+      DATABRICKS_SQL_HTTP_PATH: ${DATABRICKS_SQL_HTTP_PATH}
+      DATABRICKS_TOKEN: ${DATABRICKS_TOKEN}
+      DATABRICKS_CATALOG: ${DATABRICKS_CATALOG:-main}
+      DATABRICKS_SCHEMA: ${DATABRICKS_SCHEMA:-aws_health}
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    restart: unless-stopped
+    depends_on:
+      - collector
+
+volumes:
+  grafana_data:

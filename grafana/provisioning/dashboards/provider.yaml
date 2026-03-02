@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: AWS Health Dashboard
+    orgId: 1
+    folder: AWS Health
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/dashboards

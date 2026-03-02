@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: Databricks SQL
+    type: grafana-databricks-datasource
+    uid: databricks-aws-health
+    access: proxy
+    isDefault: true
+    jsonData:
+      host: ${DATABRICKS_HOST}
+      path: ${DATABRICKS_SQL_HTTP_PATH}
+      catalog: ${DATABRICKS_CATALOG}
+      schema: ${DATABRICKS_SCHEMA}
+    secureJsonData:
+      token: ${DATABRICKS_TOKEN}
+    editable: false
